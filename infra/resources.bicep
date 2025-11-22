@@ -88,7 +88,7 @@ resource backendApp 'Microsoft.App/containerApps@2022-10-01' = {
       ]
       registries: [
         {
-          server: acr.loginServer
+          server: acr.properties.loginServer
           username: acr.listCredentials().username
           passwordSecretRef: 'acr-password'
         }
