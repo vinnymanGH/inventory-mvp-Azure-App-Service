@@ -11,7 +11,7 @@ var logAnalyticsName = '${appName}-la-${uniqueSuffix}'
 var appInsightsName = '${appName}-ai-${uniqueSuffix}'
 var cosmosAccountName = '${toLower(appName)}-cosmos-${uniqueSuffix}'
 var containerAppEnvName = '${appName}-env-${uniqueSuffix}'
-var backendAppName = '${appName}-backend-${uniqueSuffix}'
+var backendAppName = take('${appName}-api-${uniqueSuffix}', 32)
 var staticWebAppName = '${appName}-swa-${uniqueSuffix}'
 
 // Log Analytics (Required for Container Apps)
