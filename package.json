@@ -1,0 +1,16 @@
+{
+    "name": "inventory-mvp-monorepo",
+    "version": "1.0.0",
+    "private": true,
+    "workspaces": [
+        "client",
+        "server"
+    ],
+    "scripts": {
+        "test": "npm test --workspaces",
+        "dev": "npm run dev --workspaces"
+    },
+    "devDependencies": {
+        "concurrently": "^8.0.0"
+    }
+}
