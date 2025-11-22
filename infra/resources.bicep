@@ -81,6 +81,17 @@ resource backendApp 'Microsoft.App/containerApps@2022-10-01' = {
           name: 'cosmos-db-key'
           value: cosmosAccount.listKeys().primaryMasterKey
         }
+        {
+          name: 'acr-password'
+          value: acr.listCredentials().passwords[0].value
+        }
+      ]
+      registries: [
+        {
+          server: acr.loginServer
+          username: acr.listCredentials().username
+          passwordSecretRef: 'acr-password'
+        }
       ]
     }
     template: {
