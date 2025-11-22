@@ -24,12 +24,9 @@ steps:
     scriptType: 'bash'
     scriptLocation: 'inlineScript'
     inlineScript: |
-      # Dynamically fetch the ACR name
       ACR_NAME=$(az acr list --resource-group $(resourceGroupName) --query "[0].name" -o tsv)
       echo "##vso[task.setvariable variable=acrName]$ACR_NAME"
       echo "Found ACR: $ACR_NAME"
-
-      # Dynamically fetch the Container App name (looking for the one with 'api' in the name)
       APP_NAME=$(az containerapp list --resource-group $(resourceGroupName) --query "[?contains(name, 'api')].name | [0]" -o tsv)
       echo "##vso[task.setvariable variable=containerAppName]$APP_NAME"
       echo "Found Container App: $APP_NAME"
@@ -58,5 +55,5 @@ steps:
     azureSubscription: $(azureServiceConnection)
     resourceGroup: $(resourceGroupName)
     containerAppName: $(containerAppName)
-    imageToDeploy: '$(acrName).azurecr.io/$(imageRepository):$(tag)'
+    imageToDeploy: '$(acrName).azurecr.io/$(imageRepository):latest'
     targetPort: 3001
