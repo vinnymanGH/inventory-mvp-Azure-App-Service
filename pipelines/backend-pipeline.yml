@@ -28,16 +28,14 @@ steps:
     inlineScript: |
       az acr login --name $(acrName)
 
-- task: Docker@2
+- task: Bash@3
   displayName: 'Build and Push Docker Image'
   inputs:
-    containerRegistry: '$(acrName).azurecr.io' # You might need a Docker service connection or use generic
-    repository: $(imageRepository)
-    command: 'buildAndPush'
-    Dockerfile: $(dockerfilePath)
-    tags: |
-      $(tag)
-      latest
+    targetType: 'inline'
+    script: |
+      docker build -f $(dockerfilePath) -t $(acrName).azurecr.io/$(imageRepository):$(tag) -t $(acrName).azurecr.io/$(imageRepository):latest server
+      docker push $(acrName).azurecr.io/$(imageRepository):$(tag)
+      docker push $(acrName).azurecr.io/$(imageRepository):latest
 
 - task: AzureContainerApps@1
   displayName: 'Deploy to Container App'
