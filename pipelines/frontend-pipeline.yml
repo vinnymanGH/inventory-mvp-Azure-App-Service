@@ -10,14 +10,25 @@ pool:
   name: 'Default'
 
 variables:
-  azureServiceConnection: 'azure-connection' # Replace with your service connection name
-  staticWebAppName: 'inventory-mvp-swa' # Replace with your actual SWA name
+  azureServiceConnection: 'azure-connection'
+  resourceGroupName: 'inventory-mvp-rg-v2'
 
 steps:
+- task: AzureCLI@2
+  displayName: 'Get Static Web App Name'
+  inputs:
+    azureSubscription: $(azureServiceConnection)
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      SWA_NAME=$(az staticwebapp list --resource-group $(resourceGroupName) --query "[0].name" -o tsv)
+      echo "##vso[task.setvariable variable=staticWebAppName]$SWA_NAME"
+      echo "Found Static Web App: $SWA_NAME"
+
 - task: AzureStaticWebApp@0
   displayName: 'Deploy to Static Web App'
   inputs:
     app_location: 'client'
-    api_location: '' # Leave empty if not using managed functions
-    output_location: '.next' # Next.js build output
+    api_location: ''
+    output_location: '.next'
     azure_static_web_apps_api_token: $(deployment_token) # You need to set this secret variable in ADO

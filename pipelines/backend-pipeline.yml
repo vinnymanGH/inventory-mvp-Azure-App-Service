@@ -10,15 +10,30 @@ pool:
   name: 'Default'
 
 variables:
-  azureServiceConnection: 'azure-connection' # Replace with your service connection name
+  azureServiceConnection: 'azure-connection'
   resourceGroupName: 'inventory-mvp-rg-v2'
-  acrName: 'inventorymvpacr' # Replace with your actual ACR name (from Bicep output)
   imageRepository: 'inventory-mvp-server'
-  containerAppName: 'inventory-mvp-backend' # Replace with your actual Container App name
   dockerfilePath: 'server/Dockerfile'
   tag: '$(Build.BuildId)'
 
 steps:
+- task: AzureCLI@2
+  displayName: 'Get Resource Names'
+  inputs:
+    azureSubscription: $(azureServiceConnection)
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      # Dynamically fetch the ACR name
+      ACR_NAME=$(az acr list --resource-group $(resourceGroupName) --query "[0].name" -o tsv)
+      echo "##vso[task.setvariable variable=acrName]$ACR_NAME"
+      echo "Found ACR: $ACR_NAME"
+
+      # Dynamically fetch the Container App name (looking for the one with 'api' in the name)
+      APP_NAME=$(az containerapp list --resource-group $(resourceGroupName) --query "[?contains(name, 'api')].name | [0]" -o tsv)
+      echo "##vso[task.setvariable variable=containerAppName]$APP_NAME"
+      echo "Found Container App: $APP_NAME"
+
 - task: AzureCLI@2
   displayName: 'Login to ACR'
   inputs:

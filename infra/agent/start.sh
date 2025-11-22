@@ -58,6 +58,8 @@ AZP_AGENT_PACKAGE_URL=$(echo "$AZP_AGENT_PACKAGES" | jq -r '.value[0].downloadUr
 
 if [ -z "$AZP_AGENT_PACKAGE_URL" -o "$AZP_AGENT_PACKAGE_URL" == "null" ]; then
   echo 1>&2 "error: could not determine a matching Azure Pipelines agent"
+  echo 1>&2 "Response from Azure DevOps:"
+  echo 1>&2 "$AZP_AGENT_PACKAGES"
   echo 1>&2 "check that account '$AZP_URL' is correct and the token is valid for that account"
   exit 1
 fi
