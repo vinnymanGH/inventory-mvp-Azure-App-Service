@@ -25,9 +25,19 @@ steps:
       echo "##vso[task.setvariable variable=staticWebAppName]$SWA_NAME"
       echo "Found Static Web App: $SWA_NAME"
 
+      # Dynamically fetch the Container App name (looking for the one with 'api' in the name)
+      APP_NAME=$(az containerapp list --resource-group $(resourceGroupName) --query "[?contains(name, 'api')].name | [0]" -o tsv)
+      echo "##vso[task.setvariable variable=containerAppName]$APP_NAME"
+      echo "Found Container App: $APP_NAME"
+
       # Fetch the deployment token
       SWA_TOKEN=$(az staticwebapp secrets list --name $SWA_NAME --resource-group $(resourceGroupName) --query "properties.apiKey" -o tsv)
       echo "##vso[task.setvariable variable=deployment_token;issecret=true]$SWA_TOKEN"
+
+      # Fetch Backend API URL
+      APP_FQDN=$(az containerapp show --name $(containerAppName) --resource-group $(resourceGroupName) --query "properties.configuration.ingress.fqdn" -o tsv)
+      echo "##vso[task.setvariable variable=NEXT_PUBLIC_API_URL]https://$APP_FQDN/api"
+      echo "Found Backend URL: https://$APP_FQDN/api"
 
 - task: Bash@3
   displayName: 'Build and Deploy Frontend'
@@ -36,6 +46,8 @@ steps:
     script: |
       cd client
       npm install
+      # Inject API URL during build
+      export NEXT_PUBLIC_API_URL=$(NEXT_PUBLIC_API_URL)
       npm run build
       # Deploy the 'out' folder (Static Export)
       npx @azure/static-web-apps-cli deploy out --no-use-keychain --deployment-token $(deployment_token) --env production

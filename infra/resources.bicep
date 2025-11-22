@@ -78,8 +78,8 @@ resource backendApp 'Microsoft.App/containerApps@2022-10-01' = {
       }
       secrets: [
         {
-          name: 'cosmos-connection-string'
-          value: cosmosAccount.listConnectionStrings().connectionStrings[0].connectionString
+          name: 'cosmos-db-key'
+          value: cosmosAccount.listKeys().primaryMasterKey
         }
       ]
     }
@@ -87,15 +87,19 @@ resource backendApp 'Microsoft.App/containerApps@2022-10-01' = {
       containers: [
         {
           name: 'backend'
-          image: 'mcr.microsoft.com/azuredocs/aci-helloworld' // Placeholder until we build our own
+          image: 'mcr.microsoft.com/azuredocs/aci-helloworld'
           resources: {
             cpu: json('0.25')
             memory: '0.5Gi'
           }
           env: [
             {
-              name: 'COSMOS_CONNECTION_STRING'
-              secretRef: 'cosmos-connection-string'
+              name: 'COSMOS_DB_ENDPOINT'
+              value: cosmosAccount.properties.documentEndpoint
+            }
+            {
+              name: 'COSMOS_DB_KEY'
+              secretRef: 'cosmos-db-key'
             }
             {
               name: 'PORT'
