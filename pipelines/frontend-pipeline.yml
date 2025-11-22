@@ -25,6 +25,10 @@ steps:
       echo "##vso[task.setvariable variable=staticWebAppName]$SWA_NAME"
       echo "Found Static Web App: $SWA_NAME"
 
+      # Fetch the deployment token
+      SWA_TOKEN=$(az staticwebapp secrets list --name $SWA_NAME --resource-group $(resourceGroupName) --query "properties.apiKey" -o tsv)
+      echo "##vso[task.setvariable variable=deployment_token;issecret=true]$SWA_TOKEN"
+
 - task: AzureStaticWebApp@0
   displayName: 'Deploy to Static Web App'
   inputs:
