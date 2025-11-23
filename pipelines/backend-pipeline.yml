@@ -73,8 +73,25 @@ steps:
   inputs:
     targetType: 'inline'
     script: |
+      echo "App URL is: $(appUrl)"
+      if [ -z "$(appUrl)" ]; then
+        echo "Error: App URL is empty!"
+        exit 1
+      fi
+      
       chmod -R 777 ./
-      docker run --rm -v $(pwd):/zap/wrk/:rw -t owasp/zap2docker-stable zap-baseline.py -t $(appUrl) -r zap-report.html || true
+      
+      # Run ZAP
+      docker run --rm -v $(pwd):/zap/wrk/:rw -t owasp/zap2docker-stable zap-baseline.py -t $(appUrl) -r zap-report.html || echo "ZAP scan completed with issues or errors"
+      
+      # Check if report exists
+      if [ -f zap-report.html ]; then
+        echo "Report generated successfully."
+      else
+        echo "Report NOT found! Creating dummy report for debugging."
+        echo "<html><body><h1>Scan Failed</h1><p>Check pipeline logs.</p></body></html>" > zap-report.html
+      fi
+      ls -la
 
 - task: PublishBuildArtifacts@1
   displayName: 'Publish ZAP Report'
