@@ -57,3 +57,27 @@ steps:
     containerAppName: $(containerAppName)
     imageToDeploy: '$(acrName).azurecr.io/$(imageRepository):latest'
     targetPort: 3001
+- task: AzureCLI@2
+  displayName: 'Get App URL'
+  inputs:
+    azureSubscription: $(azureServiceConnection)
+    scriptType: 'bash'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      APP_FQDN=$(az containerapp show --name $(containerAppName) --resource-group $(resourceGroupName) --query "properties.configuration.ingress.fqdn" -o tsv)
+      echo "##vso[task.setvariable variable=appUrl]https://$APP_FQDN"
+      echo "App URL: https://$APP_FQDN"
+
+- task: Bash@3
+  displayName: 'Run OWASP ZAP Scan'
+  inputs:
+    targetType: 'inline'
+    script: |
+      chmod -R 777 ./
+      docker run --rm -v $(pwd):/zap/wrk/:rw -t owasp/zap2docker-stable zap-baseline.py -t $(appUrl) -r zap-report.html || true
+
+- task: PublishHtmlReport@1
+  displayName: 'Publish ZAP Report'
+  inputs:
+    reportDir: 'zap-report.html'
+    tabName: 'OWASP ZAP Report'
