@@ -5,11 +5,12 @@ services:
     build: ./server
     ports:
       - "3001:3001"
-    volumes:
-      - ./server:/app
-      - /app/node_modules
     environment:
       - PORT=3001
+    env_file:
+      - ./server/.env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - inventory-net
 
@@ -21,7 +22,7 @@ services:
       - ./client:/app
       - /app/node_modules
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:3001
+      - NEXT_PUBLIC_API_URL=http://localhost:3001/api
     depends_on:
       - server
     networks:

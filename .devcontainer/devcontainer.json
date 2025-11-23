@@ -1,0 +1,24 @@
+{
+  "name": "inventory-mvp (from client/Dockerfile)",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "workspaceFolder": "/workspaces/inventory-mvp",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "ms-vscode.vscode-typescript-next"
+      ],
+      "settings": {
+        "typescript.tsdk": "client/node_modules/typescript/lib",
+        "eslint.nodePath": "client/node_modules",
+        "terminal.integrated.shell.linux": "/bin/bash"
+      }
+    }
+  },
+  "postCreateCommand": "bash -lc 'set -e; if [ -f client/package.json ]; then (cd client && npm install); fi; if [ -f server/package.json ]; then (cd server && npm install); fi; if [ -f package.json ]; then npm install; fi'",
+  "shutdownAction": "none"
+}
