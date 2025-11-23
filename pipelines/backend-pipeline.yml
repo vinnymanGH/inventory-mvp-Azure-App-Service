@@ -76,8 +76,9 @@ steps:
       chmod -R 777 ./
       docker run --rm -v $(pwd):/zap/wrk/:rw -t owasp/zap2docker-stable zap-baseline.py -t $(appUrl) -r zap-report.html || true
 
-- task: PublishHtmlReport@1
+- task: PublishBuildArtifacts@1
   displayName: 'Publish ZAP Report'
   inputs:
-    reportDir: 'zap-report.html'
-    tabName: 'OWASP ZAP Report'
+    PathtoPublish: 'zap-report.html'
+    ArtifactName: 'ZapReport'
+    publishLocation: 'Container'
