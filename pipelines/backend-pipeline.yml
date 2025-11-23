@@ -7,7 +7,7 @@ trigger:
       - server/**
 
 pool:
-  name: 'Default'
+  vmImage: 'ubuntu-latest'
 
 variables:
   azureServiceConnection: 'azure-connection'

@@ -7,7 +7,7 @@ trigger:
       - infra/**
 
 pool:
-  name: 'Default'
+  vmImage: 'ubuntu-latest'
 
 variables:
   azureServiceConnection: 'azure-connection' # Replace with your service connection name
