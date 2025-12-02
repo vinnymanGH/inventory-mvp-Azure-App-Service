@@ -15,4 +15,4 @@ output backendAppName string = resources.outputs.backendAppName
 output backendAppUrl string = resources.outputs.backendAppUrl
 output staticWebAppName string = resources.outputs.staticWebAppName
 output cosmosAccountName string = resources.outputs.cosmosAccountName
-output acrName string = resources.outputs.acrName
+output appServicePlanName string = resources.outputs.appServicePlanName

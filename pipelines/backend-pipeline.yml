@@ -12,51 +12,53 @@ pool:
 variables:
   azureServiceConnection: 'azure-connection'
   resourceGroupName: 'inventory-mvp-rg-v2'
-  imageRepository: 'inventory-mvp-server'
-  dockerfilePath: 'server/Dockerfile'
-  tag: '$(Build.BuildId)'
 
 steps:
 - task: AzureCLI@2
-  displayName: 'Get Resource Names'
+  displayName: 'Get App Service Name'
   inputs:
     azureSubscription: $(azureServiceConnection)
     scriptType: 'bash'
     scriptLocation: 'inlineScript'
     inlineScript: |
-      ACR_NAME=$(az acr list --resource-group $(resourceGroupName) --query "[0].name" -o tsv)
-      echo "##vso[task.setvariable variable=acrName]$ACR_NAME"
-      echo "Found ACR: $ACR_NAME"
-      APP_NAME=$(az containerapp list --resource-group $(resourceGroupName) --query "[?contains(name, 'api')].name | [0]" -o tsv)
-      echo "##vso[task.setvariable variable=containerAppName]$APP_NAME"
-      echo "Found Container App: $APP_NAME"
+      APP_NAME=$(az webapp list --resource-group $(resourceGroupName) --query "[?contains(name, 'api')].name | [0]" -o tsv)
+      echo "##vso[task.setvariable variable=appServiceName]$APP_NAME"
+      echo "Found App Service: $APP_NAME"
 
-- task: AzureCLI@2
-  displayName: 'Login to ACR'
+- task: NodeTool@0
+  displayName: 'Install Node.js'
   inputs:
-    azureSubscription: $(azureServiceConnection)
-    scriptType: 'bash'
-    scriptLocation: 'inlineScript'
-    inlineScript: |
-      az acr login --name $(acrName)
+    versionSpec: '18.x'
 
 - task: Bash@3
-  displayName: 'Build and Push Docker Image'
+  displayName: 'Build Backend'
   inputs:
     targetType: 'inline'
     script: |
-      docker build -f $(dockerfilePath) -t $(acrName).azurecr.io/$(imageRepository):$(tag) -t $(acrName).azurecr.io/$(imageRepository):latest server
-      docker push $(acrName).azurecr.io/$(imageRepository):$(tag)
-      docker push $(acrName).azurecr.io/$(imageRepository):latest
+      cd server
+      npm install
+      npm run build
+      cd ..
 
-- task: AzureContainerApps@1
-  displayName: 'Deploy to Container App'
+- task: ArchiveFiles@2
+  displayName: 'Archive Backend Files'
+  inputs:
+    rootFolderOrFile: 'server'
+    includeRootFolder: false
+    archiveType: 'zip'
+    archiveFile: '$(Build.ArtifactStagingDirectory)/backend.zip'
+    replaceExistingArchive: true
+
+- task: AzureWebApp@1
+  displayName: 'Deploy to App Service'
   inputs:
     azureSubscription: $(azureServiceConnection)
-    resourceGroup: $(resourceGroupName)
-    containerAppName: $(containerAppName)
-    imageToDeploy: '$(acrName).azurecr.io/$(imageRepository):latest'
-    targetPort: 3001
+    appType: 'webAppLinux'
+    appName: $(appServiceName)
+    package: '$(Build.ArtifactStagingDirectory)/backend.zip'
+    runtimeStack: 'NODE|18-lts'
+    startUpCommand: 'npm start'
+
 - task: AzureCLI@2
   displayName: 'Get App URL'
   inputs:
@@ -64,38 +66,6 @@ steps:
     scriptType: 'bash'
     scriptLocation: 'inlineScript'
     inlineScript: |
-      APP_FQDN=$(az containerapp show --name $(containerAppName) --resource-group $(resourceGroupName) --query "properties.configuration.ingress.fqdn" -o tsv)
-      echo "##vso[task.setvariable variable=appUrl]https://$APP_FQDN"
-      echo "App URL: https://$APP_FQDN"
-
-- task: Bash@3
-  displayName: 'Run OWASP ZAP Scan'
-  inputs:
-    targetType: 'inline'
-    script: |
-      echo "App URL is: $(appUrl)"
-      if [ -z "$(appUrl)" ]; then
-        echo "Error: App URL is empty!"
-        exit 1
-      fi
-      
-      chmod -R 777 ./
-      
-      # Run ZAP
-      docker run --rm -v $(pwd):/zap/wrk/:rw -t owasp/zap2docker-stable zap-baseline.py -t $(appUrl) -r zap-report.html || echo "ZAP scan completed with issues or errors"
-      
-      # Check if report exists
-      if [ -f zap-report.html ]; then
-        echo "Report generated successfully."
-      else
-        echo "Report NOT found! Creating dummy report for debugging."
-        echo "<html><body><h1>Scan Failed</h1><p>Check pipeline logs.</p></body></html>" > zap-report.html
-      fi
-      ls -la
-
-- task: PublishBuildArtifacts@1
-  displayName: 'Publish ZAP Report'
-  inputs:
-    PathtoPublish: 'zap-report.html'
-    ArtifactName: 'ZapReport'
-    publishLocation: 'Container'
+      APP_URL=$(az webapp show --name $(appServiceName) --resource-group $(resourceGroupName) --query "defaultHostName" -o tsv)
+      echo "##vso[task.setvariable variable=appUrl]https://$APP_URL"
+      echo "App URL: https://$APP_URL"

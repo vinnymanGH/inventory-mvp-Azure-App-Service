@@ -6,15 +6,14 @@ param branch string = 'main'
 
 var uniqueSuffix = uniqueString(resourceGroup().id)
 var sanitizedAppName = replace(replace(toLower(appName), '-', ''), '_', '')
-var acrName = take('${sanitizedAppName}acr${uniqueSuffix}', 50)
 var logAnalyticsName = '${appName}-la-${uniqueSuffix}'
 var appInsightsName = '${appName}-ai-${uniqueSuffix}'
 var cosmosAccountName = '${toLower(appName)}-cosmos-${uniqueSuffix}'
-var containerAppEnvName = '${appName}-env-${uniqueSuffix}'
-var backendAppName = take('${appName}-api-${uniqueSuffix}', 32)
+var appServicePlanName = '${appName}-plan-${uniqueSuffix}'
+var backendAppName = take('${appName}-api-${uniqueSuffix}', 60)
 var staticWebAppName = '${appName}-swa-${uniqueSuffix}'
 
-// Log Analytics (Required for Container Apps)
+// Log Analytics (for Application Insights)
 resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2022-10-01' = {
   name: logAnalyticsName
   location: location
@@ -37,91 +36,64 @@ resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
   }
 }
 
-// Azure Container Registry
-resource acr 'Microsoft.ContainerRegistry/registries@2023-01-01-preview' = {
-  name: acrName
+// App Service Plan (Free F1 tier)
+resource appServicePlan 'Microsoft.Web/serverfarms@2022-09-01' = {
+  name: appServicePlanName
   location: location
   sku: {
-    name: 'Basic'
+    name: 'F1'
+    tier: 'Free'
+    size: 'F1'
+    family: 'F'
+    capacity: 1
   }
+  kind: 'linux'
   properties: {
-    adminUserEnabled: true
+    reserved: true
   }
 }
 
-// Container Apps Environment
-resource containerAppEnv 'Microsoft.App/managedEnvironments@2022-10-01' = {
-  name: containerAppEnvName
-  location: location
-  properties: {
-    appLogsConfiguration: {
-      destination: 'log-analytics'
-      logAnalyticsConfiguration: {
-        customerId: logAnalytics.properties.customerId
-        sharedKey: logAnalytics.listKeys().primarySharedKey
-      }
-    }
-  }
-}
-
-// Container App (Backend)
-resource backendApp 'Microsoft.App/containerApps@2022-10-01' = {
+// App Service (Backend API)
+resource backendApp 'Microsoft.Web/sites@2022-09-01' = {
   name: backendAppName
   location: location
+  kind: 'app,linux'
   properties: {
-    managedEnvironmentId: containerAppEnv.id
-    configuration: {
-      ingress: {
-        external: true
-        targetPort: 3001
-        allowInsecure: false
-      }
-      secrets: [
+    serverFarmId: appServicePlan.id
+    httpsOnly: true
+    siteConfig: {
+      linuxFxVersion: 'NODE|18-lts'
+      appCommandLine: 'npm start'
+      appSettings: [
         {
-          name: 'cosmos-db-key'
+          name: 'COSMOS_DB_ENDPOINT'
+          value: cosmosAccount.properties.documentEndpoint
+        }
+        {
+          name: 'COSMOS_DB_KEY'
           value: cosmosAccount.listKeys().primaryMasterKey
         }
         {
-          name: 'acr-password'
-          value: acr.listCredentials().passwords[0].value
+          name: 'PORT'
+          value: '8080'
         }
-      ]
-      registries: [
         {
-          server: acr.properties.loginServer
-          username: acr.listCredentials().username
-          passwordSecretRef: 'acr-password'
+          name: 'WEBSITE_NODE_DEFAULT_VERSION'
+          value: '18-lts'
         }
-      ]
-    }
-    template: {
-      containers: [
         {
-          name: 'backend'
-          image: 'mcr.microsoft.com/azuredocs/aci-helloworld'
-          resources: {
-            cpu: json('0.25')
-            memory: '0.5Gi'
-          }
-          env: [
-            {
-              name: 'COSMOS_DB_ENDPOINT'
-              value: cosmosAccount.properties.documentEndpoint
-            }
-            {
-              name: 'COSMOS_DB_KEY'
-              secretRef: 'cosmos-db-key'
-            }
-            {
-              name: 'PORT'
-              value: '3001'
-            }
-          ]
+          name: 'SCM_DO_BUILD_DURING_DEPLOYMENT'
+          value: 'true'
+        }
+        {
+          name: 'APPINSIGHTS_INSTRUMENTATIONKEY'
+          value: appInsights.properties.InstrumentationKey
         }
       ]
-      scale: {
-        minReplicas: 0
-        maxReplicas: 1
+      cors: {
+        allowedOrigins: [
+          '*'
+        ]
       }
     }
   }
@@ -176,7 +148,7 @@ resource staticWebApp 'Microsoft.Web/staticSites@2022-09-01' = {
 }
 
 output backendAppName string = backendApp.name
-output backendAppUrl string = backendApp.properties.configuration.ingress.fqdn
+output backendAppUrl string = backendApp.properties.defaultHostName
 output staticWebAppName string = staticWebApp.name
 output cosmosAccountName string = cosmosAccount.name
-output acrName string = acr.name
+output appServicePlanName string = appServicePlan.name
